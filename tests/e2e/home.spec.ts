@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test('home page renders hero and featured projects', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('h1')).toContainText('peace of mind');
+  await expect(page.locator('h1')).toContainText('Building something Epic');
   await expect(page.locator('.project-card')).toHaveCount(3); // featured: true entries (doodlesum, echtralex, terp-rater)
 });
 

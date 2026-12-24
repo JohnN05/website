@@ -7,6 +7,9 @@
   --color-accent-moss: #7A9B76;
   --color-text-secondary: #4A5468;
   --color-error: #B3261E;
+  /* Epic, the employer: the Home headline word and its piece in the stack.
+     Dark gets a lighter crimson because this one is only ~3:1 on navy. */
+  --color-epic: #D31145;
   /* The one focus-ring color sitewide (every :focus-visible rule points here).
      Cobalt clears the 3:1 non-text bar on every light surface, but in dark
      mode it measures ~2.6:1 on the navy ground and ~1.9–2.3:1 on the dark
@@ -118,6 +121,7 @@
   --color-accent-moss: #7A9B76;
   --color-text-secondary: #9AA7B8;
   --color-error: #E5847C;
+  --color-epic: #FF4D74;
   --color-focus: #A8BBF2;
   --line: color-mix(in srgb, var(--color-text) 12%, var(--color-bg));
 }
