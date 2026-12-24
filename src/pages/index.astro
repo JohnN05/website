@@ -5,6 +5,8 @@ import TetrisHero from '../components/TetrisHero.astro';
 import PieceMark from '../components/PieceMark.astro';
 import { getCollection } from 'astro:content';
 import { selectFeatured } from '../lib/projects';
+import { MILESTONES } from '../lib/milestones';
+import { cellsFor } from '../lib/tetris/engine';
 
 const allProjects = await getCollection('projects');
 const featured = selectFeatured(
@@ -12,17 +14,23 @@ const featured = selectFeatured(
   3
 );
 
-// Education well: 10 columns, 7 rows, rendered top→bottom. The top row is the
-// final-semester line — filled except the I-piece's four landing cells; each
-// locked row below it (one per completed semester) carries a single buried
-// hole, because a *complete* line would already have cleared itself.
-const WELL_COLS = 10;
-const WELL_GAP = [3, 4, 5, 6]; // top row: the I-piece's landing columns
-const WELL_HOLES = [1, 5, 8, 2, 7, 3]; // locked rows top→bottom: hole column per row
-const WELL_ROWS = [
-  Array.from({ length: WELL_COLS }, (_, c) => !WELL_GAP.includes(c)),
-  ...WELL_HOLES.map((h) => Array.from({ length: WELL_COLS }, (_, c) => c !== h)),
-];
+// Each milestone's cells in the well, plus the same cells cropped to their own
+// bounding box for the small icon beside its name.
+const drops = MILESTONES.map((m) => {
+  const cells = cellsFor(m.piece);
+  const xs = cells.map(([x]) => x);
+  const ys = cells.map(([, y]) => y);
+  const [left, top] = [Math.min(...xs), Math.min(...ys)];
+  return {
+    ...m,
+    cells,
+    icon: {
+      w: Math.max(...xs) - left + 1,
+      h: Math.max(...ys) - top + 1,
+      cells: cells.map(([x, y]) => [x - left, y - top]),
+    },
+  };
+});
 ---
 <BaseLayout
   title="John Ng, Software Engineer"
@@ -40,7 +48,7 @@ const WELL_ROWS = [
         '@type': 'Person',
         name: 'John Ng',
         url: 'https://johnjng.com',
-        jobTitle: 'Computer Science Student',
+        jobTitle: 'Software Engineer',
         image: 'https://johnjng.com/headshot.jpg',
         sameAs: [
           'https://github.com/JohnN05',
@@ -60,13 +68,13 @@ const WELL_ROWS = [
       <button class="nameplate" id="nameplate" type="button" data-reveal aria-label="John Ng, replay name animation">
         <PieceMark layout="inline" reveals={true} trigger="load" />
       </button>
-      <h1 data-reveal>Building peace of mind, <span class="piece">one piece at a time.</span></h1>
+      <h1 data-reveal>Building something <span class="epic">Epic</span>,<br /><span class="piece">one piece at a time.</span></h1>
       {/* "Software Engineer" used to sit above the h1 as an uppercase mono
           eyebrow. Same words, moved below and set in body type: a label
           stacked on a heading is decoration, a line under it is a
           standfirst. The role is the one fact the headline itself doesn't
           state, so it stays on the page rather than being deleted. */}
-      <p class="role" data-reveal>Software Engineer</p>
+      <p class="role" data-reveal>Software Engineer at Epic, the healthcare software company</p>
     </div>
     <TetrisHero />
   </section>
@@ -130,58 +138,48 @@ const WELL_ROWS = [
 
   <div class="seam" style="--seam-from: var(--wash-featured); --seam-to: var(--wash-education);"></div>
 
-  {/* "One line left." The section's piece is the I-piece, and this is the one
-      thing an I-piece is for: the well below holds six locked rows — one per
-      completed semester, each with a single buried hole like a real mid-game
-      stack (six *complete* lines would have cleared themselves) — and a top
-      row missing exactly the I-piece's four cells. On entry the piece drops,
-      the line flashes and clears, and the HUD's score tick lands and fades
-      like a game popup. The facts
-      (GPA, Dean's List, grad date) live in the HUD as real text, so the well
-      itself stays decorative: role="img", no AT control, and under reduced
-      motion or no JS it simply never plays — the static pre-clear state is
-      the headline anyway. */}
+  {/* "The stack so far." Seven milestones, one per tetromino, dropped oldest
+      first into a real 10-wide well (positions and the rules they obey live in
+      lib/milestones.ts). Epic is the piece still in play: it hovers above the
+      last gap with its landing spot outlined. That hovering state is what the
+      markup ships, so reduced motion and no-JS get the finished picture; the
+      script below only lifts the pieces and drops them back in order. The
+      well is decoration for the list beside it, which carries every fact as
+      real text. It ships `disabled` for the same reason .bio-frame does: it
+      is only a control once the script has something for it to replay. */}
   <section class="education" data-scroll-section>
     <div class="education-inner" data-depth="0.06">
-      {/* No "Education" eyebrow: the lede names the degree in its first
-          clause and the HUD carries GPA / Dean's List / graduation date, so
-          the label oriented nobody who wasn't already oriented. */}
-      <h2 data-reveal>One line left.</h2>
-      <div class="edu-grid">
-        <div class="edu-copy">
-          <p class="lede" data-reveal>I'm earning a B.S. in Computer Science at the University of Maryland, with minors in Secondary Education and Asian American Studies. I graduate this December, three and a half years in.</p>
-          <p class="detail" data-reveal>The education side isn't just theory. I taught 60+ students across Ukraine, Taiwan, and Brazil before I ever declared the minor. And yes, the coursework included game programming, so this site was bound to happen.</p>
-        </div>
-        <div class="edu-game" data-reveal>
-          <div class="well" role="img" aria-label="Tetris well with six locked rows, one per completed semester, and a single line left to clear">
-            {WELL_ROWS.map((row, i) => (
-              <div class:list={["row", { top: i === 0 }]}>
-                {row.map((on) => <span class:list={["cell", { on }]}></span>)}
-              </div>
-            ))}
-            <div class="ipiece" aria-hidden="true">
-              <span class="cell ip"></span>
-              <span class="cell ip"></span>
-              <span class="cell ip"></span>
-              <span class="cell ip"></span>
-            </div>
-          </div>
-          <div class="hud">
-            <div class="hud-row">
-              <span class="hud-l">GPA</span>
-              <span class="hud-v">3.89</span>
-            </div>
-            <div class="hud-row">
-              <span class="hud-l">Dean's List</span>
-              <span class="hud-v">6/6</span>
-            </div>
-            <div class="hud-row">
-              <span class="hud-l">Graduating</span>
-              <span class="hud-v">Dec &rsquo;26</span>
-            </div>
-            <p class="hud-score" data-score>Single +100</p>
-          </div>
-        </div>
+      <h2 data-reveal>The stack so far.</h2>
+      <div class="stack-grid">
+        <button class="stack-well" type="button" disabled data-reveal aria-label="Tetris board with one piece per milestone and the Epic piece about to land, activate to replay">
+          {drops.map(({ piece, cells }) => (
+            <span class:list={['drop', { live: piece.type === 'Z' }]} data-piece={piece.type}>
+              {cells.map(([x, y]) => <span class="cell" style={`--x:${x};--y:${y}`}></span>)}
+            </span>
+          ))}
+          <span class="ghost" data-piece="Z">
+            {drops[drops.length - 1].cells.map(([x, y]) => <span class="cell" style={`--x:${x};--y:${y}`}></span>)}
+          </span>
+        </button>
+        <ol class="stack-list" reversed data-reveal>
+          {[...drops].reverse().map(({ piece, icon, name, org, detail, when, href }) => {
+            const Row = href ? 'a' : 'div';
+            return (
+              <li data-piece={piece.type}>
+                <Row class="milestone" href={href}>
+                  <span class="icon" aria-hidden="true" style={`--w:${icon.w};--h:${icon.h}`}>
+                    {icon.cells.map(([x, y]) => <span style={`--x:${x};--y:${y}`}></span>)}
+                  </span>
+                  <span class="what">
+                    <span class="name">{name}</span>{org && <span class="org">{` at ${org}`}</span>}
+                    <span class="outcome">{detail}</span>
+                  </span>
+                  <span class="when">{when}</span>
+                </Row>
+              </li>
+            );
+          })}
+        </ol>
       </div>
     </div>
   </section>
@@ -219,14 +217,14 @@ const WELL_ROWS = [
          only yielding back to the percentage once the window is narrow
          enough that holding the floor would run text under the Tetris
          board. */
-      /* Sized so the headline breaks at its own comma — "Building peace of
-         mind," / "one piece at a time." — instead of splitting the second
+      /* Sized so the headline breaks at its own comma — "Building something
+         Epic," / "one piece at a time." — instead of splitting the second
          clause across a line, which left the accent-coloured phrase starting
          mid-line. Archivo sets wider than the face this replaced, so the
          old max(23rem, 40%) forced three lines at every desktop width below
          1728px (measured). The floor is what does the work; the percentage
          only takes over on very wide windows. */
-      max-width: max(43rem, 55%);
+      max-width: max(49rem, 55%);
     }
   }
   .nameplate {
@@ -254,8 +252,8 @@ const WELL_ROWS = [
     font-size: 0.85rem;
   }
   .hero-copy h1 {
-    font-size: clamp(2rem, 5vw, 3.5rem);
-    line-height: 1.02;
+    font-size: clamp(2rem, 5vw, 4rem);
+    line-height: 1.08;
     margin: 0;
     text-wrap: balance;
   }
@@ -270,7 +268,7 @@ const WELL_ROWS = [
     color: var(--color-text-secondary);
   }
   /* "one piece at a time" — the payoff clause and the only line on the site
-     that names the Tetris metaphor in words (peace ↔ piece pun) — carries the
+     that names the Tetris metaphor in words — carries the
      cobalt accent so it reads as the emphasis. Mixed toward --color-text
      (70/30), same pattern as the education stat numbers below: raw --color-accent
      against the dark-mode --wash-hero measures ~2.1:1, short of WCAG AA's 3:1
@@ -278,6 +276,19 @@ const WELL_ROWS = [
      light mode) to clear it in both themes. */
   .hero-copy h1 .piece {
     color: color-mix(in srgb, var(--color-accent) 70%, var(--color-text));
+  }
+  /* The employer's name, set to recall its wordmark (wide, heavy, slanted,
+     crimson) in the site's own display face. It is deliberately not the
+     logo: Epic's trademark guidelines require written permission for that. */
+  .hero-copy h1 .epic {
+    display: inline-block;
+    font-size: 1.14em;
+    font-style: italic;
+    font-weight: 900;
+    font-stretch: 125%;
+    line-height: 0.8;
+    letter-spacing: -0.055em;
+    color: var(--color-epic);
   }
   /* Height comes from content, not from a viewport fraction. The three
      lower sections used to be min-height: 90vh (75vh desktop) with
@@ -552,162 +563,164 @@ const WELL_ROWS = [
     max-width: 28ch;
   }
 
-  .edu-grid {
+  .stack-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--space-8);
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-7);
     align-items: center;
   }
-  .edu-copy .lede {
-    font-size: 1.2rem;
-    line-height: 1.5;
-    max-width: 60ch;
-    margin: 0 0 var(--space-5);
-  }
-  .edu-copy .detail {
-    font-size: 1rem;
-    line-height: 1.65;
-    max-width: 64ch;
-    color: var(--color-text-secondary);
-    margin: 0;
-  }
-  .edu-game {
-    display: flex;
-    align-items: end;
-    gap: var(--space-5);
-  }
+  .education [data-piece='I'] { --hue: var(--tetris-i); }
+  .education [data-piece='O'] { --hue: var(--tetris-o); }
+  .education [data-piece='T'] { --hue: var(--tetris-t); }
+  .education [data-piece='J'] { --hue: var(--tetris-j); }
+  .education [data-piece='S'] { --hue: var(--color-accent-moss); }
+  .education [data-piece='L'] { --hue: var(--color-accent-clay); }
+  .education [data-piece='Z'] { --hue: var(--color-epic); }
 
-  /* The well. Cells are server-rendered (Astro template loop, no runtime
-     createElement) so ordinary Astro scoping applies. Locked cells are a
-     single neutral tone with a classic beveled-block inset; the teal I-piece
-     is the only color in the frame — the focal point, and this section's
-     assigned piece finally doing the thing I-pieces do. */
-  .well {
-    --cell: clamp(1rem, 1.8vw, 1.35rem);
+  /* 10 columns by 13 rows. --cell is 2rem until a phone is too narrow for ten
+     of them inside the section's gutters. */
+  .stack-well {
+    --cell: min(2rem, calc((100vw - 2 * var(--space-5) - 2px) / 10));
     position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    width: fit-content;
-    padding: var(--space-3);
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    overflow: hidden; /* clips the raised I-piece before it drops */
+    box-sizing: content-box;
+    width: calc(10 * var(--cell));
+    height: calc(13 * var(--cell));
+    padding: 0;
+    border: 1px solid var(--color-text-secondary);
+    background:
+      linear-gradient(var(--line) 1px, transparent 1px) 0 0 / var(--cell) var(--cell),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / var(--cell) var(--cell),
+      var(--color-bg);
+    overflow: hidden; /* clips the pieces waiting above the well */
+    cursor: pointer;
   }
-  .well .row {
-    display: flex;
-    gap: 2px;
+  .stack-well:disabled {
+    cursor: default;
   }
-  .well .cell {
-    width: var(--cell);
-    height: var(--cell);
-    border-radius: 2px;
+  .stack-well:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 4px;
   }
-  .well .cell.on {
-    background: color-mix(in srgb, var(--color-text) 30%, transparent);
-    box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.22),
-                inset -1px -1px 0 rgba(0, 0, 0, 0.18);
-    transition: opacity 0.3s ease, scale 0.3s ease;
-  }
-  /* The I-piece sits absolutely over the top row's 4-wide gap (column 3, in
-     cell+gap units), raised fully above the well and clipped by its overflow.
-     Markup ships in this raised state — the static "one line left" image —
-     and .play transitions it down into the gap with a gravity ease-in. */
-  .ipiece {
+  .drop, .ghost {
     position: absolute;
-    top: var(--space-3);
-    left: calc(var(--space-3) + 3 * (var(--cell) + 2px));
-    display: flex;
-    gap: 2px;
-    translate: 0 calc(-1 * (var(--cell) + var(--space-3) + 12px));
-    transition: translate 0.48s cubic-bezier(0.55, 0, 0.85, 0.36),
-                opacity 0.3s ease, scale 0.3s ease;
+    inset: 0;
   }
-  .well.play .ipiece {
-    translate: 0 0;
+  /* steps() so a piece falls a row at a time instead of gliding. */
+  .drop {
+    transition: transform 0.36s steps(9, end), opacity 0.15s ease;
   }
-  .ipiece .cell {
-    background: var(--piece-i);
-    box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.35),
-                inset -1px -1px 0 rgba(0, 0, 0, 0.22);
+  .drop.live {
+    transform: translateY(calc(-6 * var(--cell)));
   }
-  /* Same flash cadence as the bio reassembly: a class toggle loop in the
-     script, no @keyframes to restart — the CSS is just the lit state. */
-  .well.flashing .row.top .cell.on,
-  .well.flashing .ipiece .cell {
-    background: #fff;
+  .drop.waiting {
+    transform: translateY(calc(-13 * var(--cell)));
+    transition: none;
   }
-  /* Cleared: the top line (locked cells + the piece that completed it) fades
-     and shrinks out. The rows below don't move — nothing sits above the
-     cleared line, so gravity has nothing to do, and the empty top row reads
-     as headroom. */
-  .well.cleared .row.top .cell,
-  .well.cleared .ipiece {
+  .drop.dim {
+    opacity: 0.25;
+  }
+  .stack-well .cell {
+    position: absolute;
+    left: calc(var(--x) * var(--cell) + 1px);
+    top: calc(var(--y) * var(--cell) + 1px);
+    width: calc(var(--cell) - 1px);
+    height: calc(var(--cell) - 1px);
+    box-sizing: border-box;
+    background: var(--hue);
+    box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.28),
+                inset -2px -2px 0 rgba(0, 0, 0, 0.2);
+  }
+  .ghost {
+    transition: opacity 0.2s ease;
+  }
+  .stack-well.dropping .ghost {
     opacity: 0;
-    scale: 0.5;
+  }
+  .ghost .cell {
+    background: none;
+    border: 2px solid var(--hue);
+    box-shadow: none;
   }
 
-  /* HUD — the facts as a Tetris side panel. Mono labels/values instead of
-     the retired stats grid, so the section stops being a third
-     big-number block in a row; the game framing is carried by the box,
-     not by forcing game labels onto real data. */
-  .hud {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    min-width: 11rem;
-    padding: var(--space-4) var(--space-5);
-    border: 1px solid var(--line);
-    border-radius: 6px;
+  .stack-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
   }
-  .hud-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
+  .milestone {
+    display: grid;
+    grid-template-columns: 2.75rem minmax(0, 1fr) auto;
     gap: var(--space-4);
+    align-items: center;
+    min-height: 3.6rem;
+    color: inherit;
+    text-decoration: none;
   }
-  .hud-l {
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--color-text-secondary);
+  .milestone:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
   }
-  .hud-v {
-    font-family: var(--font-mono);
+  .milestone .icon {
+    position: relative;
+    justify-self: center;
+    width: calc(var(--w) * 11px - 1px);
+    height: calc(var(--h) * 11px - 1px);
+  }
+  .milestone .icon span {
+    position: absolute;
+    left: calc(var(--x) * 11px);
+    top: calc(var(--y) * 11px);
+    width: 10px;
+    height: 10px;
+    border-radius: 1px;
+    background: var(--hue);
+  }
+  .milestone .name {
+    font-family: var(--font-display);
+    font-weight: var(--weight-display);
+    font-size: 1.125rem;
+    line-height: 1.2;
+    letter-spacing: var(--track-display-sm);
+  }
+  [data-piece='Z'] .name {
+    font-size: 1.5rem;
+    color: var(--color-epic);
+  }
+  a.milestone:hover .name {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+  .milestone .org, .milestone .outcome {
     font-size: 0.95rem;
-    font-variant-numeric: tabular-nums;
-  }
-  /* Lands only after the clear, then fades back out like a game popup (the
-     script toggles .in) — one line is a single, not a Tetris. Secondary text
-     color, same convention as the retired stat-chip: --tetris-i at 0.72rem
-     wouldn't clear WCAG AA's 4.5:1. */
-  .hud-score {
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    line-height: 1.35;
     color: var(--color-text-secondary);
-    margin: var(--space-1) 0 0;
-    opacity: 0;
-    transform: translateX(-4px);
-    transition: opacity 0.4s ease, transform 0.4s ease;
   }
-  .hud-score.in {
-    opacity: 1;
-    transform: none;
+  .milestone .outcome {
+    display: block;
+    margin-top: 2px;
+  }
+  .milestone .when {
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+  /* Narrower: the date tucks under its milestone, then the well sits on top. */
+  @media (max-width: 1100px) {
+    .milestone {
+      grid-template-columns: 2.75rem minmax(0, 1fr);
+      row-gap: 3px;
+      padding: var(--space-2) 0;
+    }
+    .milestone .when {
+      grid-column: 2;
+    }
   }
   @media (max-width: 860px) {
-    .edu-grid {
-      grid-template-columns: 1fr;
+    .stack-grid {
+      grid-template-columns: minmax(0, 1fr);
     }
-    .edu-copy .lede,
-    .edu-copy .detail {
-      max-width: 100%;
-    }
-    .edu-game {
-      justify-content: center;
-      flex-wrap: wrap;
+    .stack-well {
+      justify-self: center;
     }
   }
 
@@ -910,67 +923,60 @@ const WELL_ROWS = [
 </script>
 
 <script>
-  // Education well: the final-semester line clear. The markup ships the
-  // "one line left" state (piece raised, gap open), so reduced motion and
-  // no-JS render that static image with nothing to do here; only when motion
-  // is allowed do we play the drop. Fires once per page load, like the reveal
-  // and the bio dissolve. Timing: a hold to let the section reveal settle,
-  // the drop (matches the .ipiece transition), a lock beat, then the same
-  // flash cadence as the bio reassembly, the clear, and the HUD score tick —
-  // a game popup that lands, holds, and fades back out.
-  const WELL_HOLD_MS = 700;
-  const WELL_DROP_MS = 480;
-  const WELL_LOCK_MS = 120;
-  const WELL_FLASH_CYCLES = 3;
-  const WELL_FLASH_MS = 90;
-  // The score tick is a game popup, not a stat: it lands after the clear,
-  // holds long enough to read, then fades back out like a real line-clear
-  // score would — leaving it parked under the HUD rows read as a fourth fact.
-  const WELL_SCORE_IN_MS = 250;
-  const WELL_SCORE_HOLD_MS = 1600;
+  // The milestone stack: lift every piece out of the well, then drop them back
+  // in order once the well is on screen. Epic falls last and stops above its
+  // gap (the .live rest state). Under reduced motion or no JS none of this
+  // attaches and the finished stack simply stands there.
+  const DROP_LEAD_IN_MS = 500; // lets the section's own reveal settle first
+  const DROP_EVERY_MS = 420; // just over the .drop transition, so drops never overlap
 
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const well = document.querySelector<HTMLElement>('.well');
-    if (well) {
+  const stackWell = document.querySelector<HTMLButtonElement>('.stack-well');
+  if (stackWell) {
+    const drops = Array.from(stackWell.querySelectorAll<HTMLElement>('.drop'));
+
+    // Pointing at a milestone, or tabbing to its link, picks out its piece.
+    const pickOut = (type?: string) =>
+      drops.forEach((d) => d.classList.toggle('dim', !!type && d.dataset.piece !== type));
+    document.querySelectorAll<HTMLElement>('.stack-list li').forEach((row) => {
+      row.addEventListener('pointerenter', () => pickOut(row.dataset.piece));
+      row.addEventListener('pointerleave', () => pickOut());
+      row.addEventListener('focusin', () => pickOut(row.dataset.piece));
+      row.addEventListener('focusout', () => pickOut());
+    });
+
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      let timers: number[] = [];
+
+      const lift = () => {
+        timers.forEach((t) => window.clearTimeout(t));
+        stackWell.classList.add('dropping');
+        drops.forEach((d) => d.classList.add('waiting'));
+      };
+      const drop = (leadIn: number) => {
+        timers = drops.map((d, i) =>
+          window.setTimeout(() => {
+            d.classList.remove('waiting');
+            if (i === drops.length - 1) stackWell.classList.remove('dropping');
+          }, leadIn + i * DROP_EVERY_MS)
+        );
+      };
+
+      lift();
+      stackWell.disabled = false;
+      stackWell.addEventListener('click', () => {
+        lift();
+        drop(DROP_EVERY_MS);
+      });
+
       const observer = new IntersectionObserver(
         (entries) => {
-          entries.forEach((entry) => {
-            if (!entry.isIntersecting) return;
-            observer.unobserve(entry.target);
-            setTimeout(() => {
-              well.classList.add('play'); // piece drops into the gap
-              setTimeout(() => {
-                let n = 0;
-                const tick = () => {
-                  well.classList.toggle('flashing');
-                  n += 1;
-                  if (n < WELL_FLASH_CYCLES * 2) {
-                    setTimeout(tick, WELL_FLASH_MS);
-                  } else {
-                    well.classList.remove('flashing');
-                    well.classList.add('cleared');
-                    const score = well
-                      .closest('.edu-game')
-                      ?.querySelector<HTMLElement>('[data-score]');
-                    if (score) {
-                      setTimeout(() => {
-                        score.classList.add('in');
-                        setTimeout(
-                          () => score.classList.remove('in'),
-                          WELL_SCORE_HOLD_MS
-                        );
-                      }, WELL_SCORE_IN_MS);
-                    }
-                  }
-                };
-                tick();
-              }, WELL_DROP_MS + WELL_LOCK_MS);
-            }, WELL_HOLD_MS);
-          });
+          if (!entries.some((e) => e.isIntersecting)) return;
+          observer.disconnect();
+          drop(DROP_LEAD_IN_MS);
         },
         { threshold: 0.4 }
       );
-      observer.observe(well);
+      observer.observe(stackWell);
     }
   }
 </script>
